@@ -61,13 +61,16 @@ button { font-family: inherit; cursor: pointer; }
 .mm-link { width: 8px; height: 2px; background: rgba(255,177,92,.45); }
 
 /* ---- combat arena ---- */
-.arena { flex: 1; display: flex; align-items: stretch; padding: 4px 26px 0; min-height: 0; }
+.arena { position: relative; flex: 1; display: flex; align-items: stretch; padding: 4px 26px 0; min-height: 0; }
+.arena-bg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 14px; }
+.hero-side, .enemy-side { position: relative; z-index: 1; }
 .hero-side { width: 250px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
 .enemy-side { flex: 1; display: flex; align-items: flex-end; justify-content: space-evenly; }
-.hero-art { height: 150px; width: 129px; flex: none; filter: drop-shadow(0 10px 18px rgba(0,0,0,.6)); }
-.foe-art { height: 136px; width: 126px; flex: none; filter: drop-shadow(0 10px 18px rgba(0,0,0,.6)); }
-.tier-elite .foe-art, .tier-boss .foe-art { height: 146px; width: 135px; }
+.hero-art { height: 146px; width: 139px; flex: none; filter: drop-shadow(0 10px 18px rgba(0,0,0,.6)); }
+.foe-art { height: 132px; width: 126px; flex: none; filter: drop-shadow(0 10px 18px rgba(0,0,0,.6)); }
+.tier-elite .foe-art, .tier-boss .foe-art { height: 142px; width: 135px; }
 .enemy { display: flex; flex-direction: column; align-items: center; width: 250px; }
+.enemy > *, .hero-side > * { flex: none; }
 .enemy.dead { opacity: .25; filter: grayscale(1); }
 .enemy-name { font-size: 20px; font-weight: 900; letter-spacing: .5px; text-shadow: 0 2px 4px #000; text-align: center; }
 .intent {
@@ -157,21 +160,27 @@ button { font-family: inherit; cursor: pointer; }
 .end-turn { background: linear-gradient(180deg, #2ed573, #1a9e52); border: 3px solid #d9ffe6; font-size: 20px; box-shadow: 0 5px 0 #0f6b37; }
 .ghost-btn { background: rgba(255,243,214,.1); border: 2px solid #ffb35c; }
 
-/* ---- map ---- */
-.map-wrap { flex: 1; display: flex; align-items: center; justify-content: center; gap: 2px; padding: 10px 16px; }
-.map-col { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.map-floor { font-size: 14px; font-weight: 900; color: #ffb35c; }
-.map-arrow { font-size: 26px; color: rgba(255,177,92,.5); }
+/* ---- map: nodes on a stage, every road drawn ---- */
+.map-stage { position: relative; flex: 1; margin: 4px 22px 0; min-height: 0; }
+.map-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map-lines .edge { stroke: rgba(255,177,92,.34); stroke-width: 2.4; }
+.map-lines .edge-walked { stroke: #2ed573; stroke-width: 5; stroke-linecap: round; }
+.map-lines .edge-open { stroke: #ffd166; stroke-width: 4; stroke-dasharray: 9 7; stroke-linecap: round; }
+.map-floor {
+  position: absolute; top: -2px; transform: translateX(-50%);
+  font-size: 14px; font-weight: 900; color: #ffb35c; text-shadow: 0 1px 3px #000;
+}
 .map-node {
-  width: 66px; height: 66px; border-radius: 50%; display: flex; flex-direction: column;
+  position: absolute; transform: translate(-50%, -50%); z-index: 1;
+  width: 64px; height: 64px; border-radius: 50%; display: flex; flex-direction: column;
   align-items: center; justify-content: center; line-height: 1.05;
   background: radial-gradient(circle at 35% 30%, #4a1e24, #200d12);
-  border: 3px solid var(--node); color: #fff3d6; opacity: .55;
+  border: 3px solid var(--node); color: #fff3d6; opacity: .62;
 }
-.map-node b { font-size: 24px; } .map-node small { font-size: 8.5px; font-weight: 900; letter-spacing: .5px; }
-.map-node.reachable { opacity: 1; box-shadow: 0 0 18px var(--node); transform: scale(1.12); }
-.map-node.visited { opacity: .9; background: #1a9e52; border-color: #d9ffe6; }
-.map-node.current { opacity: 1; background: #ffb35c; color: #40160f; box-shadow: 0 0 22px #ffb35c; }
+.map-node b { font-size: 23px; } .map-node small { font-size: 8.5px; font-weight: 900; letter-spacing: .5px; }
+.map-node.reachable { opacity: 1; box-shadow: 0 0 20px var(--node); transform: translate(-50%, -50%) scale(1.14); }
+.map-node.visited { opacity: .95; background: #1a9e52; border-color: #d9ffe6; }
+.map-node.current { opacity: 1; background: #ffb35c; color: #40160f; box-shadow: 0 0 24px #ffb35c; transform: translate(-50%, -50%) scale(1.14); }
 .map-legend { display: flex; justify-content: center; gap: 22px; font-size: 15px; font-weight: 800; color: #e8cfa8; padding: 4px; flex-wrap: wrap; }
 
 /* ---- draft / shop / rest / event / heroes / ledger ---- */
@@ -215,6 +224,7 @@ button { font-family: inherit; cursor: pointer; }
 }
 .hero-card:hover { transform: translateY(-8px); }
 .hero-glyph { font-size: 84px; color: var(--hero); line-height: 1.1; }
+.hero-card-art { height: 148px; width: 141px; filter: drop-shadow(0 8px 14px rgba(0,0,0,.6)); }
 .hero-card b { font-size: 27px; letter-spacing: 1px; }
 .hero-card small { font-size: 15px; color: #e8cfa8; font-style: italic; }
 .hero-stats { font-size: 18px; font-weight: 900; color: #ffd166; }

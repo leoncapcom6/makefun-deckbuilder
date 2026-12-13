@@ -6,6 +6,7 @@ import { intentLabel, intentWord } from './enemies.js';
 import { NODE_META } from './map.js';
 import { relicById } from './relics.js';
 import { HEROES } from './heroes.js';
+import { figureSvg, arenaBackdrop } from './art.js';
 
 export const CENSUS = '72 CARDS × 3 RARITIES · 18 FOES · 9 ELITES + 3 BOSSES · 36 RELICS · 4 HEROES · 15-FLOOR MAP';
 export const ONE_RULE = 'ONE RULE: every card you play BURNS into ASH — ash is money.';
@@ -55,30 +56,14 @@ export function cardHtml(cardInst, opts = {}) {
   </button>`;
 }
 
+// Figures come from art.js: one silhouette per archetype (knight,
+// oracle, fox, spider, kiln…) so class reads at thumbnail size.
 function enemyFigure(e) {
-  const c = e.def.color;
-  return `<svg class="foe-art" viewBox="0 0 120 130" aria-hidden="true">
-    <defs><linearGradient id="g-${e.def.id}" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="${c}"/><stop offset="1" stop-color="#1a0f14"/>
-    </linearGradient></defs>
-    <path d="M60 6 L88 34 L98 122 L76 108 L60 124 L44 108 L22 122 L32 34 Z" fill="url(#g-${e.def.id})" stroke="${c}" stroke-width="3"/>
-    <circle cx="46" cy="52" r="6" fill="#fff3d6"/><circle cx="74" cy="52" r="6" fill="#fff3d6"/>
-    <path d="M38 84 Q60 70 82 84" stroke="#fff3d6" stroke-width="4" fill="none" stroke-linecap="round"/>
-    <text x="60" y="40" text-anchor="middle" font-size="24" fill="#fff3d6">${e.def.glyph}</text>
-  </svg>`;
+  return figureSvg(e.def, 'foe-art');
 }
 
 function heroFigure(run) {
-  const c = run.hero.color;
-  return `<svg class="hero-art" viewBox="0 0 120 140" aria-hidden="true">
-    <defs><linearGradient id="gh" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="${c}"/><stop offset="1" stop-color="#241016"/>
-    </linearGradient></defs>
-    <path d="M60 8 L90 40 L100 132 L74 116 L60 134 L46 116 L20 132 L30 40 Z" fill="url(#gh)" stroke="${c}" stroke-width="3"/>
-    <circle cx="47" cy="56" r="6" fill="#fff3d6"/><circle cx="73" cy="56" r="6" fill="#fff3d6"/>
-    <path d="M60 20 L60 108" stroke="#fff3d6" stroke-width="3" opacity="0.7"/>
-    <text x="60" y="44" text-anchor="middle" font-size="26" fill="#fff3d6">${run.hero.glyph}</text>
-  </svg>`;
+  return figureSvg(run.hero, 'hero-art');
 }
 
 export function relicBar(run) {
@@ -114,6 +99,7 @@ export function combatScreen(run, fight, banner) {
   ${miniMapStrip(run)}
   <div class="banner">${esc(banner)}</div>
   <main class="arena">
+    ${arenaBackdrop()}
     <section class="hero-side">
       ${heroFigure(run)}
       <div class="enemy-name">${run.hero.name}</div>
@@ -143,18 +129,36 @@ export function mapScreen(run) {
     const cur = run.floors.flat().find((n) => n.id === run.current);
     (cur ? cur.next : []).forEach((id) => reachable.add(id));
   }
-  const cols = run.floors.map((row, i) => {
-    const nodes = row.map((n) => {
-      const meta = NODE_META[n.type];
-      const cls = n.id === run.current ? 'current' : run.visited.includes(n.id) ? 'visited' : reachable.has(n.id) ? 'reachable' : '';
-      return `<button class="map-node ${cls}" style="--node:${meta.color}" data-action="node" data-idx="${n.id}" ${reachable.has(n.id) ? '' : 'disabled'}>
-        <b>${meta.icon}</b><small>${meta.label}</small></button>`;
-    }).join('');
-    return `<div class="map-col"><div class="map-floor">${i + 1}</div>${nodes}</div>`;
-  }).join('<div class="map-arrow">›</div>');
+  // Node centres on a 1500×400 stage: one column per floor, lanes
+  // spread over the height, so every road can be drawn as a line.
+  const pos = new Map();
+  run.floors.forEach((row, i) => row.forEach((n) => {
+    pos.set(n.id, { x: (i + 0.5) * 100, y: ((n.lane + 0.5) / row.length) * 400 });
+  }));
+  const visited = new Set(run.visited);
+  const edges = run.floors.flat().flatMap((n) => n.next.map((id) => {
+    const a = pos.get(n.id);
+    const b = pos.get(id);
+    const walked = visited.has(n.id) && (visited.has(id) || id === run.current);
+    const open = n.id === run.current && reachable.has(id);
+    const cls = walked ? 'edge-walked' : open ? 'edge-open' : 'edge';
+    return `<line class="${cls}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`;
+  })).join('');
+  const nodes = run.floors.flat().map((n) => {
+    const meta = NODE_META[n.type];
+    const p = pos.get(n.id);
+    const cls = n.id === run.current ? 'current' : visited.has(n.id) ? 'visited' : reachable.has(n.id) ? 'reachable' : '';
+    return `<button class="map-node ${cls}" style="--node:${meta.color};left:${(p.x / 15).toFixed(2)}%;top:${(p.y / 4).toFixed(2)}%" data-action="node" data-idx="${n.id}" ${reachable.has(n.id) ? '' : 'disabled'}>
+      <b>${meta.icon}</b><small>${meta.label}</small></button>`;
+  }).join('');
+  const floors = run.floors.map((row, i) =>
+    `<span class="map-floor" style="left:${(((i + 0.5) * 100) / 15).toFixed(2)}%">${i + 1}</span>`).join('');
   return `${topBar(run)}
   <div class="banner">CHOOSE YOUR ROAD — 15 FLOORS TO THE BOSS</div>
-  <main class="map-wrap">${cols}</main>
+  <main class="map-stage">
+    <svg class="map-lines" viewBox="0 0 1500 400" preserveAspectRatio="none" aria-hidden="true">${edges}</svg>
+    ${floors}${nodes}
+  </main>
   <div class="map-legend">
     <span>⚔ FIGHT — draft a card</span><span>♛ ELITE — relic + big ash</span>
     <span>▣ SHOP — spend ash</span><span>☀ REST — heal or upgrade</span>
@@ -175,7 +179,7 @@ export function draftScreen(run, choices, heading, sub) {
 
 export function heroSelectScreen() {
   const heroes = HEROES.map((h, i) => `<button class="hero-card" style="--hero:${h.color}" data-action="hero" data-idx="${h.id}">
-      <span class="hero-glyph">${h.glyph}</span>
+      <span class="hero-figure">${figureSvg(h, 'hero-card-art')}</span>
       <b>${h.name}</b><small>${h.title}</small>
       <span class="hero-stats">♥ ${h.hp} HP · ⚡ ${h.energy} ENERGY</span>
       <span class="hero-blurb">${h.blurb}</span>
@@ -236,13 +240,20 @@ export function ledgerScreen(run, heading) {
       const key = c.id + (c.up ? '+' : '');
       grouped.set(key, { c, n: (grouped.get(key)?.n || 0) + 1 });
     }
-    const rows = [...grouped.values()].map(({ c, n }) => {
+    const allRows = [...grouped.values()];
+    // Cap the rows per rarity so a fat deck can never push the last
+    // common row off the ledger — the overflow is counted, not cut.
+    const shown = allRows.slice(0, 8);
+    const hidden = allRows.slice(8).reduce((a, r) => a + r.n, 0);
+    const rows = shown.map(({ c, n }) => {
       const card = cardById(c.id);
       return `<div class="ledger-row rarity-${rarity}"><span class="ledger-cost">${card.cost}</span>
         <span class="ledger-icon">${card.icon}</span><b>${esc(card.name)}${c.up ? '+' : ''}${n > 1 ? ` ×${n}` : ''}</b>
         <span class="ledger-text">${esc(cardText(card, c.up))}</span>
         <span class="ledger-ash">🔥 +${ashYield(card, c.up)}</span></div>`;
-    }).join('');
+    }).join('') + (hidden
+      ? `<div class="ledger-row ledger-more"><b>+ ${hidden} MORE ${rarity.toUpperCase()} CARDS</b><span class="ledger-text">every one of them fuel</span></div>`
+      : '');
     return `<h3 class="ledger-head rarity-${rarity}">${rarity.toUpperCase()} — ${cards.length} CARDS</h3>${rows}`;
   }).join('');
   const s = run.stats;
